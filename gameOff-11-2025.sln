@@ -1,0 +1,19 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 2012
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "gameOff-11-2025", "gameOff-11-2025.csproj", "{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	Debug|Any CPU = Debug|Any CPU
+	ExportDebug|Any CPU = ExportDebug|Any CPU
+	ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{9BA5C529-F4E9-4936-8DD6-EDC3254DE4A4}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+EndGlobal
