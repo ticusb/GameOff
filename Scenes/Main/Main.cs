@@ -213,7 +213,7 @@ public partial class Main : Node2D
 		}
 
 		var miniGame = _brushCirclesScene.Instantiate<BrushCircles>();
-		miniGame.RequiredCircles = 3; // Adjust difficulty
+		miniGame.RequiredSwipes = 3; // Adjust difficulty
 		miniGame.TimeLimit = 15f;
 		miniGame.MiniGameCompleted += OnMiniGameCompleted;
 		
@@ -227,19 +227,39 @@ public partial class Main : Node2D
 	{
 		GD.Print($"✅ Mini-game completed with accuracy: {accuracy:F2}");
 
-		if (_currentCustomerBeingServed == null || !IsInstanceValid(_currentCustomerBeingServed))
+		// Store reference locally to avoid race conditions
+		var customer = _currentCustomerBeingServed;
+		
+		// Early exit if customer is gone
+		if (customer == null || !IsInstanceValid(customer))
 		{
+			GD.PrintErr("⚠️ Customer reference lost during minigame completion!");
 			_currentCustomerBeingServed = null;
+			_currentMiniGameIndex = 0;
 			return;
 		}
 
-		_currentCustomerBeingServed.CompleteMiniGame(accuracy);
+		// Validate customer is still in correct state
+		if (!customer.IsInService())
+		{
+			GD.PrintErr($"⚠️ Customer {customer.CustomerName} is no longer in service state!");
+			_currentCustomerBeingServed = null;
+			_currentMiniGameIndex = 0;
+			return;
+		}
 
-		// Check if more mini-games needed
-		if (_currentMiniGameIndex < 3 && _currentCustomerBeingServed.IsInService())
+		// Complete the minigame
+		customer.CompleteMiniGame(accuracy);
+
+		// Check if more mini-games needed (using local reference)
+		if (_currentMiniGameIndex < 3 && customer.IsInService())
 		{
 			// Small delay before next mini-game
 			GetTree().CreateTimer(0.5f).Timeout += LaunchNextMiniGame;
+		}
+		else
+		{
+			GD.Print($"🏁 All {_currentMiniGameIndex} minigames completed for {customer.CustomerName}");
 		}
 	}
 
@@ -255,8 +275,12 @@ public partial class Main : Node2D
 			GD.Print($"💺 Chair {chairEntry.Key + 1} is now available");
 		}
 
-		_currentCustomerBeingServed = null;
-		_currentMiniGameIndex = 0;
+		// Clear current customer reference
+		if (_currentCustomerBeingServed == customer)
+		{
+			_currentCustomerBeingServed = null;
+			_currentMiniGameIndex = 0;
+		}
 	}
 
 	private void OnCustomerPatienceExpired(Customer customer)
@@ -322,6 +346,7 @@ public partial class Main : Node2D
 
 	public override void _Input(InputEvent @event)
 	{
+		// Debug: Check beat timing with SPACE
 		if (@event.IsActionPressed("ui_accept"))
 		{
 			bool onBeat = _rhythmManager.IsActionOnBeat();
@@ -329,7 +354,8 @@ public partial class Main : Node2D
 			GD.Print($"🎵 Beat Check - OnBeat: {onBeat}, Accuracy: {accuracy:F2}");
 		}
 
-		if (@event.IsActionPressed("ui_cancel"))
+		// Restart with R key instead of ESC (ESC is reserved for Godot)
+		if (@event is InputEventKey keyEvent && keyEvent.Pressed && keyEvent.Keycode == Key.R)
 		{
 			GD.Print("♻️ Restarting...");
 			GetTree().ReloadCurrentScene();

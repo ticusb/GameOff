@@ -1,0 +1,9 @@
+res://Scenes/Client/Customer.cs
+res://Scenes/Main/Main.cs
+res://Scripts/Managers/RhythmManager.cs
+res://Scripts/Managers/WaveManager.cs
+res://Scripts/MiniGames/BrushCircles.cs
+res://Scenes/MiniGames/BrushCircles.tscn
+res://Scenes/MiniGames/BrushCircles.cs
+res://Scenes/Client/Customer.tscn
+res://Scenes/Main/Main.tscn

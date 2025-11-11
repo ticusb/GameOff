@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "dgSpecHash": "q4i0lGntFPE=",
+  "success": true,
+  "projectFilePath": "/Users/ticusb/Projects/GameOff/gameOff-11-2025.csproj",
+  "expectedPackageFiles": [
+    "/Users/ticusb/.nuget/packages/godot.sourcegenerators/4.5.1/godot.sourcegenerators.4.5.1.nupkg.sha512",
+    "/Users/ticusb/.nuget/packages/godotsharp/4.5.1/godotsharp.4.5.1.nupkg.sha512",
+    "/Users/ticusb/.nuget/packages/godotsharpeditor/4.5.1/godotsharpeditor.4.5.1.nupkg.sha512",
+    "/Users/ticusb/.nuget/packages/microsoft.netcore.app.ref/8.0.21/microsoft.netcore.app.ref.8.0.21.nupkg.sha512",
+    "/Users/ticusb/.nuget/packages/microsoft.aspnetcore.app.ref/8.0.21/microsoft.aspnetcore.app.ref.8.0.21.nupkg.sha512"
+  ],
+  "logs": []
+}

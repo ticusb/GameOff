@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://c3m5ob1dtabpr"]
 
-[ext_resource type="Script" uid="uid://cnvaoalgovvu4" path="res://Scripts/MiniGames/BrushCircles.cs" id="1_u8e6o"]
+[ext_resource type="Script" uid="uid://cnvaoalgovvu4" path="res://Scenes/MiniGames/BrushCircles.cs" id="1_u8e6o"]
 
 [node name="BrushCircles" type="Control"]
 layout_mode = 3
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_u8e6o")
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="Head" type="ColorRect" parent="."]
 layout_mode = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
@@ -44,17 +44,6 @@ anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="Instructions" type="Label" parent="UI"]
-layout_mode = 0
-offset_left = 828.0
-offset_top = 100.0
-offset_right = 1151.0
-offset_bottom = 145.0
-theme_override_font_sizes/font_size = 32
-text = "Draw circles on beat!"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="ScoreLabel" type="Label" parent="UI"]
 layout_mode = 0
 offset_left = 50.0
@@ -70,3 +59,56 @@ offset_left = 790.0
 offset_top = 1000.0
 offset_right = 1190.0
 offset_bottom = 1030.0
+
+[node name="Brush" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 900.0
+offset_right = 480.0
+offset_bottom = 1000.0
+color = Color(0.11858138, 0.11858138, 0.11858138, 1)
+
+[node name="BrushHandle" type="ColorRect" parent="Brush"]
+layout_mode = 0
+offset_left = 25.0
+offset_top = 100.0
+offset_right = 55.0
+offset_bottom = 150.0
+color = Color(0.11119685, 0.11119684, 0.11119684, 1)
+
+[node name="BrushLabel" type="Label" parent="Brush"]
+layout_mode = 0
+offset_left = 15.0
+offset_top = 25.0
+offset_right = 67.0
+offset_bottom = 51.0
+theme_override_font_sizes/font_size = 18
+text = "Brush"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DirectionIndicator" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 860.0
+offset_top = 240.0
+offset_right = 1060.0
+offset_bottom = 360.0
+color = Color(0.40069774, 0.40069774, 0.40069768, 1)
+
+[node name="DirectionLabel" type="Label" parent="DirectionIndicator"]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+theme_override_font_sizes/font_size = 80
+text = "➡"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DirectionText" type="Label" parent="DirectionIndicator"]
+layout_mode = 0
+offset_top = -40.0
+offset_right = 118.0
+offset_bottom = -17.0
+theme_override_font_sizes/font_size = 24
+text = "Swipe this way!"
+horizontal_alignment = 1

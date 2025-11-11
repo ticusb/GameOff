@@ -1,0 +1,2 @@
+﻿64502
+/private/var/folders/74/_rjt9db54fl9zmn6rw9h6_2h0000gn/T/AppTranslocation/19B34BED-0F85-4DE1-A2D0-5245B8CE7062/d/Godot_mono.app/Contents/MacOS/Godot
