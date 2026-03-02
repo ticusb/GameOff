@@ -1,0 +1,7 @@
+# Godot editor state and compiled artifacts
+.godot/editor/
+.godot/mono/temp/
+.godot/uid_cache.bin
+
+# .NET build outputs
+.mono/

@@ -1,13 +1,12 @@
 using Godot;
-using System;
 
 /// <summary>
-/// Core rhythm system - everything syncs to this beat
-/// This will be an autoload singleton for global access
+/// Core rhythm system - provides beat timing for the entire game
+/// Autoload singleton
 /// </summary>
 public partial class RhythmManager : Node
 {
-	// Signals for game systems to listen to
+	// === SIGNALS ===
 	[Signal]
 	public delegate void BeatEventHandler();
 	
@@ -17,16 +16,17 @@ public partial class RhythmManager : Node
 	[Signal]
 	public delegate void BpmChangedEventHandler(int newBpm);
 
-	// Rhythm properties
-	[Export] public int StartingBpm = 80;
-	
-	public int CurrentBpm { get; private set; } = 80;
-	public float BeatInterval { get; private set; } = 0f;
-	public float TimeSinceLastBeat { get; private set; } = 0f;
-	public int CurrentBeat { get; private set; } = 0;
-	public bool IsPlaying { get; private set; } = false;
+	// === CONFIGURATION ===
+	[Export] public int StartingBpm = 60;
 
-	// Audio
+	// === STATE ===
+	public int CurrentBpm { get; private set; }
+	public float BeatInterval { get; private set; }
+	public float TimeSinceLastBeat { get; private set; }
+	public int CurrentBeat { get; private set; }
+	public bool IsPlaying { get; private set; }
+
+	// === AUDIO ===
 	private AudioStreamPlayer _audioPlayer;
 
 	public override void _Ready()
@@ -37,44 +37,47 @@ public partial class RhythmManager : Node
 		CurrentBpm = StartingBpm;
 		CalculateBeatInterval();
 		
-		GD.Print("RhythmManager initialized at BPM: " + CurrentBpm);
+		GD.Print($"🎵 RhythmManager ready - BPM: {CurrentBpm}");
 	}
 
 	public override void _Process(double delta)
 	{
-		if (!IsPlaying)
-			return;
+		if (!IsPlaying) return;
 
 		TimeSinceLastBeat += (float)delta;
 
-		// Check if a beat has passed
+		// Trigger beat when interval passes
 		if (TimeSinceLastBeat >= BeatInterval)
 		{
 			TimeSinceLastBeat -= BeatInterval;
-			OnBeat();
+			TriggerBeat();
 		}
 	}
+
+	// === PLAYBACK CONTROL ===
 
 	public void StartRhythm()
 	{
 		IsPlaying = true;
 		CurrentBeat = 0;
 		TimeSinceLastBeat = 0f;
-		GD.Print("Rhythm started!");
+		GD.Print("🎵 Rhythm started!");
 	}
 
 	public void StopRhythm()
 	{
 		IsPlaying = false;
-		GD.Print("Rhythm stopped");
+		GD.Print("🎵 Rhythm stopped");
 	}
+
+	// === BPM CONTROL ===
 
 	public void SetBpm(int newBpm)
 	{
 		CurrentBpm = newBpm;
 		CalculateBeatInterval();
 		EmitSignal(SignalName.BpmChanged, newBpm);
-		GD.Print($"BPM changed to: {newBpm}");
+		GD.Print($"♪ BPM changed to: {newBpm}");
 	}
 
 	public void IncreaseBpm(int amount = 5)
@@ -84,11 +87,13 @@ public partial class RhythmManager : Node
 
 	private void CalculateBeatInterval()
 	{
-		// 60 seconds / BPM = seconds per beat
+		// Convert BPM to seconds per beat
 		BeatInterval = 60f / CurrentBpm;
 	}
 
-	private void OnBeat()
+	// === BEAT HANDLING ===
+
+	private void TriggerBeat()
 	{
 		CurrentBeat++;
 		EmitSignal(SignalName.Beat);
@@ -100,14 +105,17 @@ public partial class RhythmManager : Node
 		}
 	}
 
+	// === TIMING HELPERS ===
+
 	/// <summary>
-	/// Check if an action is "on beat" (within timing window)
+	/// Check if an action is "on beat" within a timing window
 	/// </summary>
 	/// <param name="tolerance">Fraction of beat interval (0.15 = 15% window)</param>
 	public bool IsActionOnBeat(float tolerance = 0.15f)
 	{
 		float normalizedTime = TimeSinceLastBeat / BeatInterval;
-		// Check if we're close to beat (0.0) or just passed it
+		
+		// Close to start of beat (just after) or end of beat (just before next)
 		return normalizedTime < tolerance || normalizedTime > (1f - tolerance);
 	}
 
@@ -117,15 +125,16 @@ public partial class RhythmManager : Node
 	public float GetTimingAccuracy()
 	{
 		float normalizedTime = TimeSinceLastBeat / BeatInterval;
+		
 		// Distance from nearest beat (0 or 1)
 		float distanceFromBeat = Mathf.Min(normalizedTime, 1f - normalizedTime);
-		// Convert to accuracy (closer = higher)
+		
+		// Convert to accuracy score (closer = higher)
 		return 1f - (distanceFromBeat * 2f);
 	}
 
-	/// <summary>
-	/// Play a music track (pass an AudioStream)
-	/// </summary>
+	// === MUSIC PLAYBACK ===
+
 	public void PlayMusic(AudioStream musicStream)
 	{
 		_audioPlayer.Stream = musicStream;

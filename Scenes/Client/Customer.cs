@@ -2,10 +2,11 @@ using Godot;
 using System;
 
 /// <summary>
-/// Customer with states: Waiting in queue -> Seated -> In service -> Completed
+/// Customer that waits in queue, sits in chair, gets served, and leaves
 /// </summary>
 public partial class Customer : Node2D
 {
+	// === SIGNALS ===
 	[Signal]
 	public delegate void PatienceExpiredEventHandler(Customer customer);
 	
@@ -15,45 +16,37 @@ public partial class Customer : Node2D
 	[Signal]
 	public delegate void CustomerClickedEventHandler(Customer customer);
 
-	// Customer properties
+	// === CONFIGURATION ===
 	[Export] public string CustomerName = "Customer";
 	[Export] public float MaxPatience = 60f;
 	
-	private float _currentPatience;
-	private bool _hasLeft = false;
-
-	// Customer states
-	public enum CustomerState
-	{
-		WaitingInQueue,
-		WaitingInChair,
-		InService,
-		Completed
-	}
+	// === STATE ===
+	public enum State { WaitingInQueue, WaitingInChair, InService, Completed }
+	public State CurrentState { get; private set; } = State.WaitingInQueue;
 	
-	public CustomerState State { get; private set; } = CustomerState.WaitingInQueue;
+	private float _currentPatience;
+	private int _miniGamesCompleted = 0;
+	private float _totalQuality = 0f;
+	private bool _hasLeft = false;
+	
+	private const int RequiredMiniGames = 3;
 
-	// References - made more flexible
+	// === NODE REFERENCES ===
 	private Label _nameLabel;
 	private ProgressBar _patienceBar;
 	private ColorRect _visual;
 	private Area2D _clickArea;
 	private WaveManager _waveManager;
 
-	// Service tracking
-	private int _miniGamesCompleted = 0;
-	private const int TotalMiniGames = 3;
-	private float _serviceQuality = 0f;
-
 	public override void _Ready()
 	{
+		// Get references
 		_waveManager = GetNode<WaveManager>("/root/WaveManager");
-		
-		// Flexible node finding - works with any ColorRect child
 		_nameLabel = GetNode<Label>("NameLabel");
 		_patienceBar = GetNode<ProgressBar>("PatienceBar");
+		_clickArea = GetNode<Area2D>("Area2D");
 		
-		// Find ColorRect by type (more flexible)
+		// Find ColorRect visual
 		foreach (var child in GetChildren())
 		{
 			if (child is ColorRect rect)
@@ -62,8 +55,6 @@ public partial class Customer : Node2D
 				break;
 			}
 		}
-		
-		_clickArea = GetNode<Area2D>("Area2D");
 
 		// Initialize
 		_currentPatience = MaxPatience;
@@ -71,7 +62,7 @@ public partial class Customer : Node2D
 		_patienceBar.MaxValue = MaxPatience;
 		_patienceBar.Value = _currentPatience;
 
-		// Random bright color
+		// Random color
 		if (_visual != null)
 		{
 			_visual.Color = new Color(
@@ -81,48 +72,41 @@ public partial class Customer : Node2D
 			);
 		}
 
-		// Connect click - make sure Area2D is set to receive input
+		// Connect input
 		if (_clickArea != null)
 		{
 			_clickArea.InputEvent += OnAreaInputEvent;
 			_clickArea.MouseEntered += OnMouseEntered;
 			_clickArea.MouseExited += OnMouseExited;
 		}
-		
-		GD.Print($"Customer {CustomerName} ready. State: {State}");
 	}
 
 	public override void _Process(double delta)
 	{
-		if (_hasLeft)
-			return;
+		if (_hasLeft) return;
 
 		// Only drain patience when waiting (not during service)
-		if (State == CustomerState.WaitingInQueue || State == CustomerState.WaitingInChair)
+		if (CurrentState == State.WaitingInQueue || CurrentState == State.WaitingInChair)
 		{
 			_currentPatience -= (float)delta;
 			_patienceBar.Value = _currentPatience;
 
 			// Update patience bar color
-			float patiencePercent = _currentPatience / MaxPatience;
-			if (patiencePercent < 0.3f)
-				_patienceBar.Modulate = Colors.Red;
-			else if (patiencePercent < 0.6f)
-				_patienceBar.Modulate = Colors.Yellow;
-			else
-				_patienceBar.Modulate = Colors.Green;
+			UpdatePatienceBarColor();
 
 			// Check if patience expired
 			if (_currentPatience <= 0)
 			{
-				OnPatienceExpired();
+				LeaveAngry();
 			}
 		}
 	}
 
+	// === STATE TRANSITIONS ===
+
 	public void MoveToQueuePosition(Vector2 targetPosition)
 	{
-		State = CustomerState.WaitingInQueue;
+		CurrentState = State.WaitingInQueue;
 		
 		var tween = CreateTween();
 		tween.TweenProperty(this, "position", targetPosition, 0.5f);
@@ -133,7 +117,7 @@ public partial class Customer : Node2D
 
 	public void SitInChair(Vector2 chairPosition)
 	{
-		State = CustomerState.WaitingInChair;
+		CurrentState = State.WaitingInChair;
 		
 		var tween = CreateTween();
 		tween.TweenProperty(this, "position", chairPosition, 0.5f);
@@ -141,59 +125,48 @@ public partial class Customer : Node2D
 		_nameLabel.Text = $"{CustomerName} (Ready!)";
 		if (_visual != null) _visual.Modulate = Colors.LightBlue;
 		
-		GD.Print($"✅ {CustomerName} seated and ready to be clicked!");
+		GD.Print($"💺 {CustomerName} seated - click to serve!");
 	}
 
 	public void StartService()
 	{
-		if (_hasLeft || State == CustomerState.InService)
+		if (_hasLeft || CurrentState != State.WaitingInChair)
 		{
-			GD.Print($"Cannot start service for {CustomerName} - State: {State}, HasLeft: {_hasLeft}");
+			GD.Print($"⚠️ Cannot start service for {CustomerName}");
 			return;
 		}
 
-		if (State != CustomerState.WaitingInChair)
-		{
-			GD.Print($"⚠️ {CustomerName} must be in chair first! Current state: {State}");
-			return;
-		}
-
-		State = CustomerState.InService;
+		CurrentState = State.InService;
 		_nameLabel.Text = $"{CustomerName} (Serving)";
 		if (_visual != null) _visual.Modulate = Colors.Orange;
 		
-		GD.Print($"🎮 Started serving {CustomerName} - Patience PAUSED at {_currentPatience:F1}s");
-
+		GD.Print($"🎮 Started serving {CustomerName}");
 		EmitSignal(SignalName.CustomerClicked, this);
 	}
 
 	public void CompleteMiniGame(float accuracy)
 	{
-		if (!IsInService() || _hasLeft)
-		{
-			GD.Print($"Cannot complete minigame - State: {State}, HasLeft: {_hasLeft}");
-			return;
-		}
+		if (CurrentState != State.InService || _hasLeft) return;
 
 		_miniGamesCompleted++;
-		_serviceQuality += accuracy;
+		_totalQuality += accuracy;
 
-		GD.Print($"✅ Mini-game {_miniGamesCompleted}/{TotalMiniGames} - Accuracy: {accuracy:F2}");
+		GD.Print($"✅ Mini-game {_miniGamesCompleted}/{RequiredMiniGames} - Accuracy: {accuracy:F2}");
 
-		if (_miniGamesCompleted >= TotalMiniGames)
+		// Check if all mini-games complete
+		if (_miniGamesCompleted >= RequiredMiniGames)
 		{
-			float avgQuality = _serviceQuality / TotalMiniGames;
-			bool wasSuccessful = avgQuality >= 0.5f;
-			
-			CompleteService(wasSuccessful, avgQuality);
+			float avgQuality = _totalQuality / RequiredMiniGames;
+			bool success = avgQuality >= 0.5f;
+			FinishService(success, avgQuality);
 		}
 	}
 
-	private void CompleteService(bool wasSuccessful, float quality)
+	private void FinishService(bool wasSuccessful, float quality)
 	{
 		if (_hasLeft) return;
 
-		State = CustomerState.Completed;
+		CurrentState = State.Completed;
 		_hasLeft = true;
 
 		if (wasSuccessful)
@@ -219,12 +192,12 @@ public partial class Customer : Node2D
 		tween.Finished += QueueFree;
 	}
 
-	private void OnPatienceExpired()
+	private void LeaveAngry()
 	{
 		if (_hasLeft) return;
 
 		_hasLeft = true;
-		GD.Print($"⏰ {CustomerName} left angry (patience expired at state: {State})!");
+		GD.Print($"⏰ {CustomerName} left angry (patience expired)!");
 		
 		if (_visual != null) _visual.Modulate = Colors.DarkRed;
 		_nameLabel.Text = $"{CustomerName} 💢";
@@ -235,47 +208,54 @@ public partial class Customer : Node2D
 		GetTree().CreateTimer(1.0f).Timeout += QueueFree;
 	}
 
+	// === UI UPDATES ===
+
+	private void UpdatePatienceBarColor()
+	{
+		float percent = _currentPatience / MaxPatience;
+		
+		if (percent < 0.3f)
+			_patienceBar.Modulate = Colors.Red;
+		else if (percent < 0.6f)
+			_patienceBar.Modulate = Colors.Yellow;
+		else
+			_patienceBar.Modulate = Colors.Green;
+	}
+
+	// === INPUT HANDLING ===
+
 	private void OnMouseEntered()
 	{
-		if (State == CustomerState.WaitingInChair)
+		if (CurrentState == State.WaitingInChair && _visual != null)
 		{
-			// Highlight when hoverable
-			if (_visual != null) _visual.Modulate = Colors.LightGreen;
+			_visual.Modulate = Colors.LightGreen;
 		}
 	}
 
 	private void OnMouseExited()
 	{
-		if (State == CustomerState.WaitingInChair)
+		if (CurrentState == State.WaitingInChair && _visual != null)
 		{
-			if (_visual != null) _visual.Modulate = Colors.LightBlue;
+			_visual.Modulate = Colors.LightBlue;
 		}
 	}
 
 	private void OnAreaInputEvent(Node viewport, InputEvent @event, long shapeIdx)
 	{
-		if (@event is InputEventMouseButton mouseEvent && 
-			mouseEvent.Pressed && 
-			mouseEvent.ButtonIndex == MouseButton.Left)
+		if (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
 		{
-			GD.Print($"🖱️ Mouse clicked on {CustomerName}! State: {State}");
+			GD.Print($"🖱️ Clicked {CustomerName} - State: {CurrentState}");
 			
-			if (State == CustomerState.WaitingInChair)
+			if (CurrentState == State.WaitingInChair)
 			{
 				StartService();
-			}
-			else if (State == CustomerState.WaitingInQueue)
-			{
-				GD.Print($"❌ {CustomerName} is still in queue - wait for seating!");
-			}
-			else if (State == CustomerState.InService)
-			{
-				GD.Print($"⏳ {CustomerName} is already being served!");
 			}
 		}
 	}
 
-	public bool IsInService() => State == CustomerState.InService;
-	public bool IsWaiting() => State == CustomerState.WaitingInQueue || State == CustomerState.WaitingInChair;
-	public bool CanStartService() => State == CustomerState.WaitingInChair;
+	// === QUERY METHODS ===
+
+	public bool IsInService() => CurrentState == State.InService;
+	public bool IsWaiting() => CurrentState == State.WaitingInQueue || CurrentState == State.WaitingInChair;
+	public bool CanStartService() => CurrentState == State.WaitingInChair;
 }

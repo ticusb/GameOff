@@ -41,8 +41,8 @@ color = Color(0.91275257, 0.8364461, 0.42995298, 1)
 
 [node name="UI" type="Control" parent="."]
 anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
+offset_right = 230.0
+offset_bottom = 148.0
 
 [node name="ScoreLabel" type="Label" parent="UI"]
 layout_mode = 0
@@ -59,6 +59,36 @@ offset_left = 790.0
 offset_top = 1000.0
 offset_right = 1190.0
 offset_bottom = 1030.0
+
+[node name="UpcomingDirection1" type="Label" parent="UI"]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 0.17400001
+anchor_bottom = 0.155
+offset_left = 1829.0
+offset_top = 118.0
+offset_right = 1847.98
+offset_bottom = 146.06
+
+[node name="UpcomingDirection2" type="Label" parent="UI"]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 0.17400001
+anchor_bottom = 0.155
+offset_left = 1829.0
+offset_top = 148.0
+offset_right = 1847.98
+offset_bottom = 176.06
+
+[node name="UpcomingDirection3" type="Label" parent="UI"]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 0.17400001
+anchor_bottom = 0.155
+offset_left = 1831.0
+offset_top = 208.0
+offset_right = 1849.98
+offset_bottom = 236.06
 
 [node name="Brush" type="ColorRect" parent="."]
 layout_mode = 0
@@ -93,22 +123,32 @@ offset_left = 860.0
 offset_top = 240.0
 offset_right = 1060.0
 offset_bottom = 360.0
-color = Color(0.40069774, 0.40069774, 0.40069768, 1)
+color = Color(0.4, 0.4, 0.4, 0)
 
 [node name="DirectionLabel" type="Label" parent="DirectionIndicator"]
 layout_mode = 0
-offset_right = 40.0
-offset_bottom = 23.0
+offset_right = 200.0
+offset_bottom = 110.0
 theme_override_font_sizes/font_size = 80
 text = "➡"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="DirectionText" type="Label" parent="DirectionIndicator"]
+[node name="BeatZone" type="ColorRect" parent="."]
 layout_mode = 0
-offset_top = -40.0
-offset_right = 118.0
-offset_bottom = -17.0
+offset_left = 860.0
+offset_top = 180.0
+offset_right = 1060.0
+offset_bottom = 380.0
+color = Color(0, 0.8862745, 0.10980392, 0.14901961)
+
+[node name="DirectionText" type="Label" parent="BeatZone"]
+layout_mode = 0
+offset_top = 20.0
+offset_right = 176.0
+offset_bottom = 54.0
 theme_override_font_sizes/font_size = 24
 text = "Swipe this way!"
 horizontal_alignment = 1
+
+[node name="NoteContainer" type="Node2D" parent="."]

@@ -1,13 +1,12 @@
 using Godot;
-using System;
-using System.Collections.Generic;
 
 /// <summary>
-/// Manages customer waves, spawning, and shop rating
+/// Manages waves, customer tracking, and shop rating
 /// Autoload singleton
 /// </summary>
 public partial class WaveManager : Node
 {
+	// === SIGNALS ===
 	[Signal]
 	public delegate void WaveStartedEventHandler(int waveNumber);
 	
@@ -20,66 +19,56 @@ public partial class WaveManager : Node
 	[Signal]
 	public delegate void GameOverSignalEventHandler();
 
-	// Wave properties
+	// === CONFIGURATION ===
+	[Export] public float ShopRating = 5.0f;
+	[Export] public int MaxQueueSize = 5;
+	
+	private const float MinRating = 0.5f;
+	private const float MaxRating = 5.0f;
+	private const float PerfectServiceBonus = 0.05f;
+	private const float AngryExitPenalty = 0.5f;
+	private const float QueueOverflowPenalty = 1.0f;
+
+	// === STATE ===
 	public int CurrentWave { get; private set; } = 0;
 	public int CustomersInWave { get; private set; } = 0;
 	public int CustomersServed { get; private set; } = 0;
 	public int CustomersActive { get; private set; } = 0;
 
-	// Shop rating (0.5 to 5.0 stars)
-	[Export] public float ShopRating = 5.0f;
-	private const float MinRating = 0.5f;
-	private const float MaxRating = 5.0f;
-
-	// Penalties/Rewards
-	private const float PerfectWaveBonus = 0.1f;
-	private const float AngryExitPenalty = 0.5f;
-	private const float QueueOverflowPenalty = 1.0f;
-	
-	// Tracking
-	private int consecutiveAngryExits = 0;
-	private Queue<PackedScene> waitingQueue = new Queue<PackedScene>();
-	
-	[Export] public int MaxQueueSize = 5;
-
+	private int _consecutiveAngryExits = 0;
 	private RhythmManager _rhythmManager;
 
 	public override void _Ready()
 	{
 		_rhythmManager = GetNode<RhythmManager>("/root/RhythmManager");
-		GD.Print("WaveManager initialized");
+		GD.Print("📊 WaveManager ready");
 	}
 
-	/// <summary>
-	/// Start a new wave of customers
-	/// </summary>
+	// === WAVE CONTROL ===
+
 	public void StartNextWave()
 	{
 		CurrentWave++;
 		
-		// Calculate customers: wave_num * 1.5 (rounded up)
+		// Calculate customers for this wave
 		CustomersInWave = Mathf.CeilToInt(CurrentWave * 1.5f);
 		CustomersServed = 0;
 		CustomersActive = 0;
 		
-		// Increase BPM with each wave
+		// Increase difficulty with BPM
 		_rhythmManager.IncreaseBpm(5);
 		
 		EmitSignal(SignalName.WaveStarted, CurrentWave);
-		GD.Print($"Wave {CurrentWave} started - {CustomersInWave} customers");
+		GD.Print($"🌊 Wave {CurrentWave} started - {CustomersInWave} customers");
 	}
 
-	/// <summary>
-	/// Call when a customer sits down
-	/// </summary>
+	// === CUSTOMER TRACKING ===
+
 	public void CustomerSeated()
 	{
 		CustomersActive++;
 	}
 
-	/// <summary>
-	/// Call when customer service is complete
-	/// </summary>
 	public void CustomerCompleted(bool wasSuccessful)
 	{
 		CustomersServed++;
@@ -87,57 +76,50 @@ public partial class WaveManager : Node
 
 		if (wasSuccessful)
 		{
-			consecutiveAngryExits = 0;
-			// Small rating boost for perfect service
-			ModifyRating(PerfectWaveBonus * 0.5f);
+			_consecutiveAngryExits = 0;
+			ModifyRating(PerfectServiceBonus);
 		}
 
 		CheckWaveComplete();
 	}
 
-	/// <summary>
-	/// Customer left angry (timeout or bad service)
-	/// </summary>
 	public void CustomerAngryExit()
 	{
 		CustomersServed++;
 		CustomersActive--;
-		consecutiveAngryExits++;
+		_consecutiveAngryExits++;
 
 		// Rating penalty
 		ModifyRating(-AngryExitPenalty);
 
-		// Extra penalty for 3 in a row
-		if (consecutiveAngryExits >= 3)
+		// Extra penalty for streak
+		if (_consecutiveAngryExits >= 3)
 		{
 			ModifyRating(-AngryExitPenalty);
-			GD.Print("⚠️ Bad Vibe Alert! 3 angry exits in a row!");
+			GD.Print("⚠️ Bad streak! 3 angry exits in a row!");
 		}
 
 		CheckWaveComplete();
 	}
 
-	/// <summary>
-	/// Queue overflow (too many customers waiting)
-	/// </summary>
 	public void QueueOverflow()
 	{
 		ModifyRating(-QueueOverflowPenalty);
-		GD.Print("Queue overflow! -1.0 rating");
+		GD.Print("⚠️ Queue overflow penalty!");
 	}
 
-	/// <summary>
-	/// Modify the shop rating
-	/// </summary>
+	// === RATING SYSTEM ===
+
 	public void ModifyRating(float amount)
 	{
 		float oldRating = ShopRating;
 		ShopRating = Mathf.Clamp(ShopRating + amount, MinRating, MaxRating);
 		
+		// Only emit if rating actually changed
 		if (Mathf.Abs(oldRating - ShopRating) > 0.01f)
 		{
 			EmitSignal(SignalName.RatingChanged, ShopRating);
-			GD.Print($"Rating: {ShopRating:F1} stars ({amount:+0.0;-0.0})");
+			GD.Print($"⭐ Rating: {ShopRating:F1} stars ({amount:+0.0;-0.0})");
 		}
 
 		// Check for bankruptcy
@@ -147,14 +129,21 @@ public partial class WaveManager : Node
 		}
 	}
 
+	public int GetStarCount()
+	{
+		return Mathf.FloorToInt(ShopRating);
+	}
+
+	// === WAVE COMPLETION ===
+
 	private void CheckWaveComplete()
 	{
 		if (CustomersServed >= CustomersInWave)
 		{
 			EmitSignal(SignalName.WaveCompleted, CurrentWave);
-			GD.Print($"Wave {CurrentWave} complete!");
+			GD.Print($"✅ Wave {CurrentWave} complete!");
 			
-			// Small delay, then start next wave
+			// Start next wave after brief delay
 			GetTree().CreateTimer(2.0).Timeout += StartNextWave;
 		}
 	}
@@ -164,13 +153,5 @@ public partial class WaveManager : Node
 		EmitSignal(SignalName.GameOverSignal);
 		_rhythmManager.StopRhythm();
 		GD.Print("💀 BANKRUPT! Game Over");
-	}
-
-	/// <summary>
-	/// Get rating as star count (for UI)
-	/// </summary>
-	public int GetStarCount()
-	{
-		return Mathf.FloorToInt(ShopRating);
 	}
 }

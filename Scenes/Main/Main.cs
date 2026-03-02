@@ -1,42 +1,52 @@
 using Godot;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
+/// <summary>
+/// Main game controller - manages customers, chairs, queue, and mini-games
+/// </summary>
 public partial class Main : Node2D
 {
+	// === MANAGERS ===
 	private RhythmManager _rhythmManager;
 	private WaveManager _waveManager;
 
+	// === UI REFERENCES ===
 	private Label _ratingLabel;
 	private Label _waveLabel;
 	private Label _bpmLabel;
 
+	// === POSITIONS ===
 	private Marker2D _doorPosition;
 	private Marker2D[] _queuePositions;
 	private Marker2D[] _chairPositions;
 
+	// === CUSTOMER TRACKING ===
 	private List<Customer> _customersInQueue = new List<Customer>();
 	private Dictionary<int, Customer> _customersInChairs = new Dictionary<int, Customer>();
 	private Customer _currentCustomerBeingServed = null;
 	private int _currentMiniGameIndex = 0;
 
+	// === SCENES ===
 	private PackedScene _customerScene;
 	private PackedScene _brushCirclesScene;
 
 	public override void _Ready()
 	{
+		// Get managers
 		_rhythmManager = GetNode<RhythmManager>("/root/RhythmManager");
 		_waveManager = GetNode<WaveManager>("/root/WaveManager");
 
+		// Get UI
 		_ratingLabel = GetNode<Label>("UI/HUD/RatingLabel");
 		_waveLabel = GetNode<Label>("UI/HUD/WaveLabel");
 		_bpmLabel = GetNode<Label>("UI/HUD/BpmLabel");
 
+		// Get positions
 		_doorPosition = GetNode<Marker2D>("DoorPosition");
 		
 		var queueContainer = GetNode<Node2D>("QueuePositions");
-		_queuePositions = new Marker2D[]
+		_queuePositions = new[]
 		{
 			queueContainer.GetNode<Marker2D>("QueueSpot1"),
 			queueContainer.GetNode<Marker2D>("QueueSpot2"),
@@ -46,20 +56,18 @@ public partial class Main : Node2D
 		};
 
 		var chairContainer = GetNode<Marker2D>("ChairPositions");
-		_chairPositions = new Marker2D[]
+		_chairPositions = new[]
 		{
 			chairContainer.GetNode<Marker2D>("Chair1"),
 			chairContainer.GetNode<Marker2D>("Chair2"),
 			chairContainer.GetNode<Marker2D>("Chair3")
 		};
 
+		// Load scenes
 		_customerScene = GD.Load<PackedScene>("res://Scenes/Client/Customer.tscn");
 		_brushCirclesScene = GD.Load<PackedScene>("res://Scenes/MiniGames/BrushCircles.tscn");
 
-		if (_customerScene == null) GD.PrintErr("❌ Customer scene failed to load!");
-		if (_brushCirclesScene == null) GD.PrintErr("❌ BrushCircles scene failed to load!");
-
-		_rhythmManager.Beat += OnBeat;
+		// Connect signals
 		_rhythmManager.BpmChanged += OnBpmChanged;
 		_waveManager.WaveStarted += OnWaveStarted;
 		_waveManager.WaveCompleted += OnWaveCompleted;
@@ -68,7 +76,20 @@ public partial class Main : Node2D
 
 		UpdateUI();
 
+		// Start game after brief delay
 		GetTree().CreateTimer(1.0).Timeout += StartGame;
+	}
+
+	public override void _Process(double delta)
+	{
+		// Automatically seat customers in available chairs
+		TrySeatingCustomers();
+		
+		// Check for queue overflow
+		if (_customersInQueue.Count > _waveManager.MaxQueueSize)
+		{
+			HandleQueueOverflow();
+		}
 	}
 
 	private void StartGame()
@@ -78,37 +99,11 @@ public partial class Main : Node2D
 		_waveManager.StartNextWave();
 	}
 
-	public override void _Process(double delta)
-	{
-		TrySeatingCustomers();
-		
-		// Check for queue overflow
-		if (_customersInQueue.Count > _waveManager.MaxQueueSize)
-		{
-			GD.Print("⚠️ Queue overflow!");
-			_waveManager.QueueOverflow();
-			
-			// Remove oldest in queue
-			var victim = _customersInQueue[0];
-			_customersInQueue.RemoveAt(0);
-			victim.QueueFree();
-			ReorganizeQueue();
-		}
-	}
-
-	private void UpdateUI()
-	{
-		int stars = _waveManager.GetStarCount();
-		string starString = new string('⭐', stars);
-		_ratingLabel.Text = $"{starString} {_waveManager.ShopRating:F1}";
-		_waveLabel.Text = $"Wave: {_waveManager.CurrentWave}";
-		_bpmLabel.Text = $"♪ BPM: {_rhythmManager.CurrentBpm}";
-	}
-
-	// ===== QUEUE & SEATING =====
+	// === QUEUE & SEATING ===
 
 	private void TrySeatingCustomers()
 	{
+		// Find available chairs and seat waiting customers
 		for (int i = 0; i < _chairPositions.Length; i++)
 		{
 			if (!_customersInChairs.ContainsKey(i) && _customersInQueue.Count > 0)
@@ -129,30 +124,34 @@ public partial class Main : Node2D
 		customer.CustomerClicked += OnCustomerClicked;
 		customer.ServiceCompleted += OnCustomerServiceCompleted;
 		
-		GD.Print($"💺 {customer.CustomerName} seated in chair {chairIndex + 1} - CLICK TO START!");
+		GD.Print($"💺 {customer.CustomerName} seated in chair {chairIndex + 1}");
 	}
 
 	private void ReorganizeQueue()
 	{
-		for (int i = 0; i < _customersInQueue.Count; i++)
+		// Move customers to fill queue positions
+		for (int i = 0; i < _customersInQueue.Count && i < _queuePositions.Length; i++)
 		{
-			if (i < _queuePositions.Length)
-			{
-				_customersInQueue[i].MoveToQueuePosition(_queuePositions[i].Position);
-			}
+			_customersInQueue[i].MoveToQueuePosition(_queuePositions[i].Position);
 		}
 	}
 
-	// ===== SPAWNING =====
+	private void HandleQueueOverflow()
+	{
+		GD.Print("⚠️ Queue overflow!");
+		_waveManager.QueueOverflow();
+		
+		// Remove oldest customer
+		var victim = _customersInQueue[0];
+		_customersInQueue.RemoveAt(0);
+		victim.QueueFree();
+		ReorganizeQueue();
+	}
+
+	// === CUSTOMER SPAWNING ===
 
 	private void SpawnCustomers(int waveNumber)
 	{
-		if (_customerScene == null)
-		{
-			GD.PrintErr("ERROR: Customer scene not loaded!");
-			return;
-		}
-
 		int customerCount = Mathf.CeilToInt(waveNumber * 1.5f);
 		GD.Print($"📍 Spawning {customerCount} customers for wave {waveNumber}");
 
@@ -161,22 +160,19 @@ public partial class Main : Node2D
 			var customer = _customerScene.Instantiate<Customer>();
 			customer.CustomerName = $"Customer {i + 1}";
 			customer.Position = _doorPosition.Position;
-			customer.MaxPatience = 60f - (waveNumber * 3f);
-			customer.MaxPatience = Mathf.Max(customer.MaxPatience, 20f);
+			customer.MaxPatience = Mathf.Max(60f - (waveNumber * 3f), 20f);
 			
 			customer.PatienceExpired += OnCustomerPatienceExpired;
 			
 			AddChild(customer);
 			_customersInQueue.Add(customer);
 			_waveManager.CustomerSeated();
-
-			GD.Print($"✅ {customer.CustomerName} spawned");
 		}
 
 		ReorganizeQueue();
 	}
 
-	// ===== MINI-GAME SYSTEM =====
+	// === MINI-GAME SYSTEM ===
 
 	private void OnCustomerClicked(Customer customer)
 	{
@@ -189,7 +185,7 @@ public partial class Main : Node2D
 		_currentCustomerBeingServed = customer;
 		_currentMiniGameIndex = 0;
 		
-		GD.Print($"🎮 ========== STARTING SERVICE FOR {customer.CustomerName} ==========");
+		GD.Print($"🎮 Starting service for {customer.CustomerName}");
 		LaunchNextMiniGame();
 	}
 
@@ -197,71 +193,53 @@ public partial class Main : Node2D
 	{
 		if (_currentCustomerBeingServed == null || !IsInstanceValid(_currentCustomerBeingServed))
 		{
-			GD.Print("Customer left!");
+			GD.Print("⚠️ Customer left during service!");
 			_currentCustomerBeingServed = null;
 			return;
 		}
 
 		_currentMiniGameIndex++;
-		
-		GD.Print($"🎨 Launching mini-game {_currentMiniGameIndex}/3...");
-
-		if (_brushCirclesScene == null)
-		{
-			GD.PrintErr("❌ BrushCircles scene not loaded!");
-			return;
-		}
+		GD.Print($"🎨 Launching mini-game {_currentMiniGameIndex}/3");
 
 		var miniGame = _brushCirclesScene.Instantiate<BrushCircles>();
-		miniGame.RequiredSwipes = 3; // Adjust difficulty
+		miniGame.RequiredBeats = 5; // 5 notes per mini-game (adjust difficulty)
 		miniGame.TimeLimit = 15f;
+		miniGame.ScrollSpeed = 200f; // Adjust scroll speed for difficulty
 		miniGame.MiniGameCompleted += OnMiniGameCompleted;
 		
-		// Add to UI layer
 		GetNode<CanvasLayer>("UI").AddChild(miniGame);
-		
-		GD.Print("✅ Mini-game UI launched!");
 	}
 
 	private void OnMiniGameCompleted(float accuracy)
 	{
-		GD.Print($"✅ Mini-game completed with accuracy: {accuracy:F2}");
+		GD.Print($"✅ Mini-game completed - Accuracy: {accuracy:F2}");
 
-		// Store reference locally to avoid race conditions
 		var customer = _currentCustomerBeingServed;
 		
-		// Early exit if customer is gone
-		if (customer == null || !IsInstanceValid(customer))
+		// Validate customer still exists
+		if (customer == null || !IsInstanceValid(customer) || !customer.IsInService())
 		{
-			GD.PrintErr("⚠️ Customer reference lost during minigame completion!");
+			GD.PrintErr("⚠️ Customer invalid during mini-game completion!");
 			_currentCustomerBeingServed = null;
 			_currentMiniGameIndex = 0;
 			return;
 		}
 
-		// Validate customer is still in correct state
-		if (!customer.IsInService())
-		{
-			GD.PrintErr($"⚠️ Customer {customer.CustomerName} is no longer in service state!");
-			_currentCustomerBeingServed = null;
-			_currentMiniGameIndex = 0;
-			return;
-		}
-
-		// Complete the minigame
+		// Complete mini-game for customer
 		customer.CompleteMiniGame(accuracy);
 
-		// Check if more mini-games needed (using local reference)
+		// Launch next mini-game if needed
 		if (_currentMiniGameIndex < 3 && customer.IsInService())
 		{
-			// Small delay before next mini-game
 			GetTree().CreateTimer(0.5f).Timeout += LaunchNextMiniGame;
 		}
 		else
 		{
-			GD.Print($"🏁 All {_currentMiniGameIndex} minigames completed for {customer.CustomerName}");
+			GD.Print($"🏁 All mini-games completed for {customer.CustomerName}");
 		}
 	}
+
+	// === CUSTOMER EVENT HANDLERS ===
 
 	private void OnCustomerServiceCompleted(Customer customer, bool wasSuccessful)
 	{
@@ -272,7 +250,7 @@ public partial class Main : Node2D
 		if (!chairEntry.Equals(default(KeyValuePair<int, Customer>)))
 		{
 			_customersInChairs.Remove(chairEntry.Key);
-			GD.Print($"💺 Chair {chairEntry.Key + 1} is now available");
+			GD.Print($"💺 Chair {chairEntry.Key + 1} now available");
 		}
 
 		// Clear current customer reference
@@ -287,6 +265,7 @@ public partial class Main : Node2D
 	{
 		GD.Print($"⏰ {customer.CustomerName} patience expired!");
 		
+		// Remove from queue and chairs
 		_customersInQueue.Remove(customer);
 		
 		var chairEntry = _customersInChairs.FirstOrDefault(x => x.Value == customer);
@@ -295,6 +274,7 @@ public partial class Main : Node2D
 			_customersInChairs.Remove(chairEntry.Key);
 		}
 
+		// Clear if currently serving
 		if (_currentCustomerBeingServed == customer)
 		{
 			_currentCustomerBeingServed = null;
@@ -302,18 +282,7 @@ public partial class Main : Node2D
 		}
 	}
 
-	// ===== SIGNAL HANDLERS =====
-
-	private void OnBeat()
-	{
-		// Beat feedback (optional visual pulse)
-	}
-
-	private void OnBpmChanged(int newBpm)
-	{
-		UpdateUI();
-		GD.Print($"♪ BPM: {newBpm}");
-	}
+	// === WAVE EVENT HANDLERS ===
 
 	private void OnWaveStarted(int waveNumber)
 	{
@@ -327,22 +296,41 @@ public partial class Main : Node2D
 		GD.Print($"✅ ========== WAVE {waveNumber} COMPLETE ==========");
 	}
 
+	private void OnBpmChanged(int newBpm)
+	{
+		UpdateUI();
+		GD.Print($"♪ BPM: {newBpm}");
+	}
+
 	private void OnRatingChanged(float newRating)
 	{
 		UpdateUI();
 		
 		if (newRating < 2.0f)
 		{
-			GD.Print("⚠️ ⚠️ ⚠️ WARNING: RATING CRITICAL! ⚠️ ⚠️ ⚠️");
+			GD.Print("⚠️ WARNING: RATING CRITICAL!");
 		}
 	}
 
 	private void OnGameOver()
 	{
-		GD.Print("💀 ========== BANKRUPT! GAME OVER ==========");
+		GD.Print("💀 ========== GAME OVER ==========");
 		GD.Print($"Final Wave: {_waveManager.CurrentWave}");
 		GD.Print($"Final Rating: {_waveManager.ShopRating:F1} stars");
 	}
+
+	// === UI ===
+
+	private void UpdateUI()
+	{
+		int stars = _waveManager.GetStarCount();
+		string starString = new string('⭐', stars);
+		_ratingLabel.Text = $"{starString} {_waveManager.ShopRating:F1}";
+		_waveLabel.Text = $"Wave: {_waveManager.CurrentWave}";
+		_bpmLabel.Text = $"♪ BPM: {_rhythmManager.CurrentBpm}";
+	}
+
+	// === INPUT ===
 
 	public override void _Input(InputEvent @event)
 	{
@@ -354,7 +342,7 @@ public partial class Main : Node2D
 			GD.Print($"🎵 Beat Check - OnBeat: {onBeat}, Accuracy: {accuracy:F2}");
 		}
 
-		// Restart with R key instead of ESC (ESC is reserved for Godot)
+		// Restart with R key
 		if (@event is InputEventKey keyEvent && keyEvent.Pressed && keyEvent.Keycode == Key.R)
 		{
 			GD.Print("♻️ Restarting...");
